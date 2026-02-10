@@ -27,7 +27,7 @@ export default function App() {
     <div className="container">
       <div className="card">
         {!currentUser && page === "login" && (
-          <Login onLogin={setCurrentUser} goSignup={() => setPage("signup")} />
+          <Login onLogin={checkSession} goSignup={() => setPage("signup")} />
         )}
 
         {!currentUser && page === "signup" && (
@@ -113,14 +113,14 @@ function Login({ onLogin, goSignup }) {
       setError("Invalid credentials");
       return;
     }
-    onLogin(username);
+    onLogin();
   };
 
   return (
     <div className="">
       <h2 className="text-xl font-semibold">Login</h2>
 
-      <input className="input" placeholder="Username" onChange={(e) => setUsername(e.target.value)} />
+      <input className="input" placeholder="Username or Email" onChange={(e) => setUsername(e.target.value)} />
       <input className="input" type="password" placeholder="Password" onChange={(e) => setPassword(e.target.value)} />
 
       {error && <p className="error">{error}</p>}

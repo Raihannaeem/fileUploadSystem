@@ -117,7 +117,7 @@ app.post("/adduser", express.json(), (req,res)=>{
 app.post("/login", (req,res)=>{
     const {name, pass} = req.body
     if (Authentication(name, pass)){
-        req.session.user = getUser(name)
+        req.session.user = getUser(name, name)
         req.session.save()
         console.log("User " + name + " logged in successfully!")
         res.status(200).json({

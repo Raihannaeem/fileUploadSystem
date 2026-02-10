@@ -46,7 +46,7 @@ function getUser(name="", email="") {
 }
 
 function Authentication(name, pswd) {
-    let user = getUser(name)
+    let user = getUser(name, name)
     if (user == null) {
         return false
     }
