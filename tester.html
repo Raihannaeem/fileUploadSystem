@@ -1,18 +1,78 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+  <meta charset="UTF-8" />
+  <title>Upload Form</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    form {
+      background: #fff;
+      padding: 20px;
+      width: 300px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      border-radius: 8px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    }
+
+    h2 {
+      text-align: center;
+      margin-bottom: 15px;
+    }
+
+    input, button {
+      width: 100%;
+      margin-bottom: 10px;
+      padding: 8px;
+      font-size: 14px;
+    }
+
+    input[type="file"] {
+      padding: 3px;
+    }
+
+    button {
+      background: #007bff;
+      color: white;
+      border: none;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+
+    button:hover {
+      background: #0056b3;
+    }
+
+    .status {
+      text-align: center;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+  </style>
 </head>
 <body>
-    <form action="http://localhost:3000/upload" method="POST" enctype="multipart/form-data">
-        <input type="text" name="username"/>
-        <input type="file" name="Image"/>
-        <input type="submit">
-    </form>
-    <br>
-    <a href="http://localhost:3000/viewuploads/test1.JPG" target="_blank">img1</a>
-    <a href="http://localhost:3000/viewuploads/test2.JPG" target="_blank">img2</a>
+  <form id="uploadForm" action="">
+    <h2>Upload File</h2>
+
+    <input type="text" name="name" placeholder="Username" required />
+    <input type="password" name="pass" placeholder="Password" required />
+    <input type="text" name="filename" placeholder="Filename" required />
+    <input type="file" name="image" accept="image/*" required />
+    <button type="submit">Upload</button>
+
+    <div class="status" id="status"></div>
+  </form>
+
+  <script src="tester.js" defer></script>
 </body>
 </html>
