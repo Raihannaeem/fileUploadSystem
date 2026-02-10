@@ -1,12 +1,7 @@
 [
   {
-    "name": "JohnDoe",
-    "email": "johndoe@example.com",
-    "passHash": "$2b$10$pnJZ8Siuuh4AD3bauPi1/upNIkyIGk7d/8mi/uiN9FaY6i1CpDhzK"
-  },
-  {
-    "name": "John Doeseph",
-    "email": "johndoe@example.com",
-    "passHash": "$2b$10$1L3OEQVqS2.PJdyua.Sv8uYSrBzWs29e711xB6ObBTtagAFFlwile"
+    "name": "raihan",
+    "email": "raihan@example.com",
+    "passHash": "$2b$10$ULGJAdc/5DoJcn2498PQ7esjENSxBi1rqox.uqYpc6QtFbrXs4xFy"
   }
 ]

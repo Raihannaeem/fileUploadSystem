@@ -1,6 +1,13 @@
 const fs = require("fs")
 const bcrypt = require("bcrypt")
 
+function makedir(username){
+    const userDir = path.join(uploadDir, username);
+    if (!fs.existsSync(userDir)) {
+        fs.mkdirSync(userDir, { recursive: true });
+    }
+}
+
 function getUsers() {
     if (!fs.existsSync("users.json")) {
         fs.writeFileSync("users.json", "[]");
@@ -63,7 +70,8 @@ module.exports = {
     getUser,
     addUser,
     Authentication,
-    deleteUser
+    deleteUser,
+    makedir
 }
 
 // addUser("John Doeseph", "johndoe@example.com", "securePassword123");

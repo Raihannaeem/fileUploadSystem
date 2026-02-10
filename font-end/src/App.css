@@ -1,3 +1,4 @@
+/* ===== GLOBAL RESET ===== */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -7,80 +8,101 @@
 }
 
 body {
-  background: #f3f4f6;
+  background: linear-gradient(135deg, #eef2ff, #f8fafc);
   min-height: 100vh;
 }
 
+/* ===== LAYOUT ===== */
 .container {
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 20px;
 }
 
 .card {
-  background: #ffffff;
   width: 100%;
-  max-width: 420px;
-  padding: 24px;
-  border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+  max-width: 440px;
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 
+    0 10px 25px rgba(0,0,0,0.06),
+    0 4px 10px rgba(0,0,0,0.03);
+  border: 1px solid rgba(0,0,0,0.04);
 }
 
+/* ===== TYPOGRAPHY ===== */
 h2 {
-  font-size: 1.4rem;
+  font-size: 1.5rem;
   font-weight: 600;
-  margin-bottom: 12px;
+  margin-bottom: 18px;
+  color: #111827;
 }
 
 h3 {
-  font-size: 1rem;
-  font-weight: 500;
-  margin-bottom: 6px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #1f2937;
 }
 
 p {
-  font-size: 0.9rem;
   color: #6b7280;
+  font-size: 0.9rem;
 }
 
+/* ===== FORM ===== */
 .input {
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border-radius: 12px;
   border: 1px solid #d1d5db;
   font-size: 0.95rem;
-  outline: none;
-  transition: border 0.15s ease, box-shadow 0.15s ease;
+  transition: all 0.2s ease;
+  background: #fafafa;
+}
+
+.input:hover {
+  border-color: #9ca3af;
 }
 
 .input:focus {
+  outline: none;
   border-color: #6366f1;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(99,102,241,0.12);
 }
 
+/* ===== BUTTON ===== */
 .btn {
   width: 100%;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: #111827;
-  color: white;
-  font-size: 0.95rem;
-  font-weight: 500;
+  padding: 12px;
+  border-radius: 12px;
   border: none;
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  color: white;
+  font-weight: 600;
+  font-size: 0.95rem;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.05s ease;
+  transition: all 0.2s ease;
+  margin-top: 6px;
 }
 
 .btn:hover {
-  background: #1f2937;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(79,70,229,0.25);
 }
 
 .btn:active {
-  transform: scale(0.98);
+  transform: translateY(1px);
+  box-shadow: none;
 }
 
 .link {
+  margin-top: 10px;
   background: none;
   border: none;
   color: #4f46e5;
@@ -92,18 +114,98 @@ p {
 .error {
   color: #dc2626;
   font-size: 0.85rem;
+  margin-bottom: 6px;
 }
 
-input[type="file"] {
-  font-size: 0.85rem;
+/* ===== HEADER ROW ===== */
+.header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.logout {
+  border: none;
+  background: #f3f4f6;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  transition: 0.15s ease;
+}
+
+.logout:hover {
+  background: #e5e7eb;
+}
+
+/* ===== DRAG & DROP ===== */
+.dropzone {
+  margin-top: 12px;
+  border: 2px dashed #c7d2fe;
+  background: #f8fafc;
+  border-radius: 14px;
+  padding: 26px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dropzone:hover {
+  border-color: #6366f1;
+  background: #eef2ff;
+}
+
+.dropzone.active {
+  border-color: #4f46e5;
+  background: #e0e7ff;
+  box-shadow: inset 0 0 0 2px rgba(99,102,241,0.15);
+}
+
+.dropzone p {
+  font-weight: 500;
+  color: #374151;
+}
+
+.dropzone span {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+/* hide default file input */
+.file-input {
+  display: none;
+}
+
+/* ===== FILE LIST ===== */
+.file-section {
+  margin-top: 16px;
 }
 
 .file-list {
   margin-top: 8px;
-  padding-left: 18px;
+  list-style: none;
 }
 
-.file-list li {
+.file-item {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f9fafb;
+  border: 1px solid #eef2f7;
   font-size: 0.9rem;
   color: #374151;
+  margin-bottom: 6px;
+  transition: 0.15s ease;
+}
+
+.file-item:hover {
+  background: #f1f5f9;
+}
+
+.no-files {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: #9ca3af;
 }
