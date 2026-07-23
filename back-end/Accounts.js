@@ -1,5 +1,8 @@
 const fs = require("fs")
 const bcrypt = require("bcrypt")
+const path = require("path")
+
+const uploadDir = path.join(__dirname, "uploads");
 
 function makedir(username){
     const userDir = path.join(uploadDir, username);
@@ -66,12 +69,95 @@ function deleteUser(name) {
     });
 }
 
+const crypto = require("crypto")
+
+function generateApiKey(username, keyName) {
+    const users = getUsers()
+    const user = users.find(u => u.name === username)
+    if (!user) return null
+
+    const trimmedName = (keyName || "").trim()
+    if (!trimmedName) {
+        throw new Error("API Key name cannot be blank")
+    }
+
+    if (!user.apiKeys) {
+        user.apiKeys = []
+    }
+
+    const nameExists = user.apiKeys.some(k => k.name.toLowerCase() === trimmedName.toLowerCase())
+    if (nameExists) {
+        throw new Error("An API Key with this name already exists")
+    }
+
+    const newKey = {
+        key: "ak_" + crypto.randomBytes(16).toString("hex"),
+        name: trimmedName,
+        createdAt: new Date().toISOString()
+    }
+
+    user.apiKeys.push(newKey)
+    fs.writeFileSync("users.json", JSON.stringify(users, null, 2))
+    return newKey
+}
+
+function revokeApiKey(username, keyString) {
+    const users = getUsers()
+    const user = users.find(u => u.name === username)
+    if (!user || !user.apiKeys) return false
+
+    const originalLength = user.apiKeys.length
+    user.apiKeys = user.apiKeys.filter(k => k.key !== keyString)
+
+    if (user.apiKeys.length !== originalLength) {
+        fs.writeFileSync("users.json", JSON.stringify(users, null, 2))
+        return true
+    }
+    return false
+}
+
+function getApiKeys(username) {
+    const users = getUsers()
+    const user = users.find(u => u.name === username)
+    if (!user || !user.apiKeys) return []
+    return user.apiKeys
+}
+
+function getUserByApiKey(apiKey) {
+    const users = getUsers()
+    for (let user of users) {
+        const allKeys = [...(user.apiKeys || [])]
+        if (user.systemApiKey) {
+            allKeys.push({ key: user.systemApiKey, name: "System Key" })
+        }
+        if (allKeys.some(k => k.key === apiKey)) {
+            return user
+        }
+    }
+    return null
+}
+
+function getSystemApiKey(username) {
+    const users = getUsers()
+    const user = users.find(u => u.name === username)
+    if (!user) return null
+
+    if (!user.systemApiKey) {
+        user.systemApiKey = "ak_sys_" + crypto.randomBytes(16).toString("hex")
+        fs.writeFileSync("users.json", JSON.stringify(users, null, 2))
+    }
+    return user.systemApiKey
+}
+
 module.exports = {
     getUser,
     addUser,
     Authentication,
     deleteUser,
-    makedir
+    makedir,
+    generateApiKey,
+    revokeApiKey,
+    getApiKeys,
+    getUserByApiKey,
+    getSystemApiKey
 }
-
-// addUser("John Doeseph", "johndoe@example.com", "securePassword123");

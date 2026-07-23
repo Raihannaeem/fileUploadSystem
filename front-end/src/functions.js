@@ -27,31 +27,56 @@ async function loginUser(username, password) {
   });
 }
 
-async function uploadFile(username, file, filename) {
+async function uploadFile(username, file, filename, apiKey) {
   const formData = new FormData();
   formData.append("image", file);
   formData.append("filename", filename);
   
   return fetch(`${serverURL}/upload`, {
     method: "POST",
-    credentials: "include",
+    headers: { "x-api-key": apiKey },
     body: formData,
   });
 }
 
-async function getfiles(username) {
-  return fetch(`${serverURL}/getFiles`, {credentials: "include"}).then(res => res.json())
+async function getfiles(username, apiKey) {
+  return fetch(`${serverURL}/getFiles`, {
+    headers: { "x-api-key": apiKey }
+  }).then(res => res.json())
   .then(data => data.files);
 }
 
-async function deleteFile(filename) {
-  return fetch(`${serverURL}/deleteFile`, {
+async function deleteFile(filename, apiKey) {
+  return fetch(`${serverURL}/deletefile`, {
     method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
+    headers: { 
+      "Content-Type": "application/json",
+      "x-api-key": apiKey
+    },
     body: JSON.stringify({ filename: filename })
   }).then(res => res.json())
   .then(data => data.success);
+}
+
+async function getApiKeys() {
+  return fetch(`${serverURL}/api/keys`, { credentials: "include" })
+    .then(res => res.json());
+}
+
+async function createApiKey(name) {
+  return fetch(`${serverURL}/api/keys`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: name })
+  }).then(res => res.json());
+}
+
+async function deleteApiKey(key) {
+  return fetch(`${serverURL}/api/keys/${key}`, {
+    method: "DELETE",
+    credentials: "include"
+  }).then(res => res.json());
 }
 
 export {
@@ -60,5 +85,8 @@ export {
   loginUser,
   uploadFile,
   getfiles,
-  deleteFile
+  deleteFile,
+  getApiKeys,
+  createApiKey,
+  deleteApiKey
 }
