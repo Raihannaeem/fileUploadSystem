@@ -1,13 +1,15 @@
 import { useState , useEffect } from "react";
 import { getUser, createUser, deleteFile, loginUser, uploadFile, getfiles } from "./functions";
 import "./App.css";
+const ServerPort = 3333;
+const ServerURL = `http://localhost:${ServerPort}`;
 
 export default function App() {
   const [page, setPage] = useState("login");
   const [currentUser, setCurrentUser] = useState(null);
-
+  
   function checkSession() {
-    fetch("http://localhost:3000/checksession", {
+    fetch(`${ServerURL}/checksession`, {
       method: "GET",
       credentials: "include"
     }).then(res => res.json())
@@ -15,13 +17,25 @@ export default function App() {
       if (data.success) {
         setCurrentUser(data.user.name);
       }
+    })
+    .catch(err => {
+      console.log("Session check error:", err);
     });
   }
 
-  useEffect(() => {
-    checkSession();
-  }, []);
+  function LogOut() {
+    fetch(`${ServerURL}/logout`, {
+      method: "POST",
+      credentials: "include"
+    }).then(res => res.json())
+    .then(data => {
+      if (data.success) {
+        setCurrentUser(null);
+      }
+    });
+  }
 
+  useEffect(checkSession, []);
 
   return (
     <div className="container">
@@ -35,12 +49,13 @@ export default function App() {
         )}
 
         {currentUser && (
-          <Dashboard user={currentUser} onLogout={() => setCurrentUser(null)} />
+          <Dashboard user={currentUser} onLogout={LogOut} />
         )}
       </div>
     </div>
   );
-}
+ }
+
 
 // ---- Signup ----
 function Signup({ goLogin }) {
@@ -261,7 +276,7 @@ function Dashboard({ user, onLogout }) {
         {files.length === 0 ? (<p className="no-files">No files available</p>) : 
           (<ul className="file-list">
             {files.map((f, i) => {
-              const url = `http://localhost:3000/viewuploads/${user}/${f}`;
+              const url = `${ServerURL}/viewuploads/${user}/${f}`;
 
               return (
                 <li key={i} className="file-item">

@@ -8,7 +8,7 @@ const { Authentication, addUser, getUser, makedir } = require('./Accounts')
 const session = require('express-session')
 
 app = express()
-app.use(cors({origin: "http://localhost:3001", credentials: true}))
+app.use(cors({origin: "http://localhost:3000", credentials: true}))
 
 app.use(session({
   secret: "keyboard cat",
@@ -107,7 +107,6 @@ app.get("/viewuploads/:username/:filename", (req,res)=>{
 app.post("/adduser", express.json(), (req,res)=>{
     const {name, email, pass} = req.body
     addUser(name, email, pass)
-    makedir(name)
     res.status(200).json({
         success: true,
         message: "User added successfully"
@@ -210,6 +209,6 @@ app.post("/deletefile", (req,res)=>{
     })
 })
 
-app.listen(3000, ()=>{
-    console.log("listening on port 3000")
+app.listen(3333, ()=>{
+    console.log("listening on port 3333")
 })
