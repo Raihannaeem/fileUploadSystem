@@ -1,5 +1,5 @@
 const ServerPort = 3333;
-const serverURL = `http://localhost:${ServerPort}`;
+const serverURL = `http://144.24.100.167:${ServerPort}`;
 
 async function getUser(username, mail) {
   return fetch(`${serverURL}/getuser/${username}/${mail}`).then(res => res.json());
