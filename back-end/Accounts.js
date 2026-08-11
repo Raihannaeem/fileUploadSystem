@@ -1,163 +1,162 @@
-const fs = require("fs")
-const bcrypt = require("bcrypt")
-const path = require("path")
+const fs = require("fs");
+const bcrypt = require("bcrypt");
+const path = require("path");
+const crypto = require("crypto");
+const { getUsersCollection, getMetadataCollection } = require("./db");
 
-const uploadDir = path.join(__dirname, "uploads");
+const uploadDir = process.env.UPLOAD_DIR 
+    ? path.resolve(__dirname, process.env.UPLOAD_DIR) 
+    : path.join(__dirname, "uploads");
 
-function makedir(username){
+function makedir(username) {
     const userDir = path.join(uploadDir, username);
     if (!fs.existsSync(userDir)) {
         fs.mkdirSync(userDir, { recursive: true });
     }
 }
 
-function getUsers() {
-    if (!fs.existsSync("users.json")) {
-        fs.writeFileSync("users.json", "[]");
-    }
-    return JSON.parse(fs.readFileSync("users.json", "utf8"))
+async function addUser(name, email, password) {
+    const passHash = await bcrypt.hash(password, 10);
+    const users = getUsersCollection();
+    const userId = "user_" + crypto.randomBytes(8).toString("hex");
+
+    const newUser = {
+        userId,
+        name,
+        email,
+        passHash,
+        apiKeys: [],
+        createdAt: new Date()
+    };
+
+    await users.insertOne(newUser);
+    makedir(name);
+    return newUser;
 }
 
-function addUser(name, email, password) {
-    const saltRounds = 10;
-    const passHash = bcrypt.hashSync(password, saltRounds);
-    const user = {
-        name: name,
-        email: email,
-        passHash: passHash
-    }
-
-    let users = getUsers();
-    console.log(users)
-    users.push(user);
-    fs.writeFile("users.json", JSON.stringify(users, null, 2), (writeErr) => {
-        if (writeErr) {
-            console.error("Error writing users file:", writeErr);
-        }
-            console.log("User " + user.name + " added successfully!");
-        });    
+async function getUser(name = "", email = "") {
+    const users = getUsersCollection();
+    const query = [];
+    if (name) query.push({ name });
+    if (email) query.push({ email });
+    if (query.length === 0) return null;
+    return await users.findOne({ $or: query });
 }
 
-function getUser(name="", email="") {
-    const users = getUsers();
-    for (let user of users) {
-        if (user.name === name || user.email === email) {
-            return user;
-        }
-    }
-    return null;
+async function getUserById(userId) {
+    if (!userId) return null;
+    return await getUsersCollection().findOne({ userId });
 }
 
-function Authentication(name, pswd) {
-    let user = getUser(name, name)
-    if (user == null) {
-        return false
-    }
-    return bcrypt.compareSync(pswd, user.passHash);
+async function getUserByApiKey(apiKey) {
+    if (!apiKey) return null;
+    return await getUsersCollection().findOne({ "apiKeys.key": apiKey });
 }
 
-function deleteUser(name) {
-    let users = getUsers();
-    const filteredUsers = users.filter(user => user.name !== name);
-    
-    fs.writeFile("users.json", JSON.stringify(filteredUsers, null, 2), (writeErr) => {
-        if (writeErr) {
-            console.error("Error writing users file:", writeErr);
-        } else {
-            console.log("User " + name + " deleted successfully!");
-        }
-    });
+async function Authentication(nameOrEmail, pswd) {
+    const user = await getUser(nameOrEmail, nameOrEmail);
+    if (!user || !user.passHash) return false;
+    const isMatch = await bcrypt.compare(pswd, user.passHash);
+    return isMatch ? user : false;
 }
 
-const crypto = require("crypto")
+async function generateApiKey(username, keyName) {
+    const trimmedName = (keyName || "").trim();
+    if (!trimmedName) throw new Error("API Key name cannot be blank");
 
-function generateApiKey(username, keyName) {
-    const users = getUsers()
-    const user = users.find(u => u.name === username)
-    if (!user) return null
+    const users = getUsersCollection();
+    const user = await users.findOne({ name: username });
+    if (!user) return null;
 
-    const trimmedName = (keyName || "").trim()
-    if (!trimmedName) {
-        throw new Error("API Key name cannot be blank")
-    }
-
-    if (!user.apiKeys) {
-        user.apiKeys = []
-    }
-
-    const nameExists = user.apiKeys.some(k => k.name.toLowerCase() === trimmedName.toLowerCase())
-    if (nameExists) {
-        throw new Error("An API Key with this name already exists")
-    }
+    const exists = (user.apiKeys || []).some(k => k.name.toLowerCase() === trimmedName.toLowerCase());
+    if (exists) throw new Error("An API Key with this name already exists");
 
     const newKey = {
         key: "ak_" + crypto.randomBytes(16).toString("hex"),
         name: trimmedName,
         createdAt: new Date().toISOString()
-    }
+    };
 
-    user.apiKeys.push(newKey)
-    fs.writeFileSync("users.json", JSON.stringify(users, null, 2))
-    return newKey
+    await users.updateOne({ name: username }, { $push: { apiKeys: newKey } });
+    return newKey;
 }
 
-function revokeApiKey(username, keyString) {
-    const users = getUsers()
-    const user = users.find(u => u.name === username)
-    if (!user || !user.apiKeys) return false
-
-    const originalLength = user.apiKeys.length
-    user.apiKeys = user.apiKeys.filter(k => k.key !== keyString)
-
-    if (user.apiKeys.length !== originalLength) {
-        fs.writeFileSync("users.json", JSON.stringify(users, null, 2))
-        return true
-    }
-    return false
+async function revokeApiKey(username, keyString) {
+    const result = await getUsersCollection().updateOne(
+        { name: username },
+        { $pull: { apiKeys: { key: keyString } } }
+    );
+    return result.modifiedCount > 0;
 }
 
-function getApiKeys(username) {
-    const users = getUsers()
-    const user = users.find(u => u.name === username)
-    if (!user || !user.apiKeys) return []
-    return user.apiKeys
+async function getApiKeys(username) {
+    const user = await getUsersCollection().findOne({ name: username }, { projection: { apiKeys: 1 } });
+    return user?.apiKeys || [];
 }
 
-function getUserByApiKey(apiKey) {
-    const users = getUsers()
-    for (let user of users) {
-        const allKeys = [...(user.apiKeys || [])]
-        if (user.systemApiKey) {
-            allKeys.push({ key: user.systemApiKey, name: "System Key" })
-        }
-        if (allKeys.some(k => k.key === apiKey)) {
-            return user
-        }
-    }
-    return null
+// --- Metadata Collection Helpers ---
+
+async function saveFileMetadata({ userId, originalName, storedName, mimeType, size, storagePath, isPublic, accessPin }) {
+    const metadata = getMetadataCollection();
+    const metadataDoc = {
+        _id: "file_" + crypto.randomBytes(8).toString("hex"),
+        userId,
+        originalName,
+        storedName,
+        mimeType: mimeType || "application/octet-stream",
+        size: Number(size) || 0,
+        uploadedAt: new Date().toISOString(),
+        storagePath,
+        isPublic: Boolean(isPublic),
+        accessPin: !Boolean(isPublic) && accessPin ? String(accessPin).trim() : null
+    };
+
+    await metadata.replaceOne(
+        { userId, storedName },
+        metadataDoc,
+        { upsert: true }
+    );
+
+    return metadataDoc;
 }
 
-function getSystemApiKey(username) {
-    const users = getUsers()
-    const user = users.find(u => u.name === username)
-    if (!user) return null
+async function getUserFilesMetadata(userId) {
+    if (!userId) return [];
+    return await getMetadataCollection().find({ userId }).sort({ uploadedAt: -1 }).toArray();
+}
 
-    if (!user.systemApiKey) {
-        user.systemApiKey = "ak_sys_" + crypto.randomBytes(16).toString("hex")
-        fs.writeFileSync("users.json", JSON.stringify(users, null, 2))
-    }
-    return user.systemApiKey
+async function deleteFileMetadata(fileId) {
+    if (!fileId) return false;
+    const result = await getMetadataCollection().deleteOne({
+        $or: [{ _id: fileId }, { storedName: fileId }]
+    });
+    return result.deletedCount > 0;
+}
+
+
+async function getFileMetadataById(fileId) {
+    if (!fileId) return null;
+    const metadata = getMetadataCollection();
+    return (await metadata.findOne({ _id: fileId })) || (await metadata.findOne({ storedName: fileId }));
+}
+
+async function getFileMetadataByUserAndStoredName(username, storedName) {
+    const user = await getUser(username);
+    if (!user?.userId) return null;
+    return await getMetadataCollection().findOne({ userId: user.userId, storedName });
 }
 
 module.exports = {
     getUser,
+    getUserByApiKey,
     addUser,
     Authentication,
-    deleteUser,
     makedir,
     generateApiKey,
     revokeApiKey,
     getApiKeys,
-    getUserByApiKey,
-    getSystemApiKey
-}
+    saveFileMetadata,
+    getUserFilesMetadata,
+    deleteFileMetadata,
+    getFileMetadataById
+};

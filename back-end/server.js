@@ -1,313 +1,304 @@
+const path = require('path')
+require('dotenv').config({ path: path.join(__dirname, '.env') })
 const express = require('express')
 const multer = require('multer')
-const path = require('path')
 const fs = require('fs')
 const cors = require('cors')
-const { stat } = require('fs')
-const { Authentication, addUser, getUser, makedir, generateApiKey, revokeApiKey, getApiKeys, getUserByApiKey, getSystemApiKey } = require('./Accounts')
 const session = require('express-session')
+const { connectDB } = require('./db')
+const { 
+    Authentication, 
+    addUser, 
+    getUser, 
+    generateApiKey, 
+    revokeApiKey, 
+    getApiKeys, 
+    getUserByApiKey, 
+    saveFileMetadata, 
+    getUserFilesMetadata, 
+    deleteFileMetadata,
+    getFileMetadataById
+} = require('./Accounts')
+
 
 const app = express()
-app.use(cors({origin: "http://localhost:3000", credentials: true}))
+const uploadDir = process.env.UPLOAD_DIR 
+    ? path.resolve(__dirname, process.env.UPLOAD_DIR) 
+    : path.join(__dirname, "uploads");
 
-app.use(session({
-  secret: "keyboard cat",
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    maxAge: 1000 * 60 * 60, // 1 hour
-    httpOnly: true,
-    secure: false, // TRUE only if HTTPS
-    sameSite: "lax"
-  }
-}));
-
-const uploadDir = path.join(__dirname, "uploads");
 if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-app.use("/static",express.static(uploadDir))
+app.use(cors({ origin: process.env.FRONT_END_URL || "http://localhost:3000", credentials: true }))
+app.use(session({
+  secret: process.env.SESSION_SECRET || "keyboard cat",
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    maxAge: 1000 * 60 * 60,
+    httpOnly: true,
+    secure: false,
+    sameSite: "lax"
+  }
+}))
+app.use("/static", express.static(uploadDir))
 app.use(express.json())
-// app.use(express.urlencoded({extended:true}))
 
-function authenticateAPI(req, res, next) {
-    const apiKey = req.headers['x-api-key'] || req.query.apiKey
-    if (apiKey) {
-        const user = getUserByApiKey(apiKey)
-        if (user) {
-            req.apiUser = user
+// Authentication Middleware
+async function authenticate(req, res, next) {
+    try {
+        const apiKey = req.headers['x-api-key'] || req.query.apiKey
+        if (apiKey) {
+            const user = await getUserByApiKey(apiKey)
+            if (user) {
+                req.apiUser = user
+                return next()
+            }
+            return res.status(401).json({ success: false, message: "Invalid API Key" })
+        }
+
+        if (req.session?.user) {
+            req.apiUser = req.session.user
             return next()
         }
-        return res.status(401).json({ success: false, message: "Invalid API Key" })
-    }
 
-    if (req.session && req.session.user) {
-        req.apiUser = req.session.user
-        return next()
+        return res.status(401).json({ success: false, message: "Unauthorized" })
+    } catch (err) {
+        console.error("Auth middleware error:", err)
+        return res.status(500).json({ success: false, message: "Internal server error" })
     }
-
-    return res.status(401).json({ success: false, message: "Unauthorized: Missing API Key or Session" })
 }
 
 const uploadMiddleware = multer({})
 
-function upload(req, res, next) {
-    if(req.apiUser){
-        if (!req.file) {
-            req.upload = false
-            return next()
-        }
-        console.log(req.file)
-        const ext = req.file.originalname.split(".").pop()
-        const userDir = path.join(uploadDir, req.apiUser.name)
-        
-        fs.mkdir(userDir, { recursive: true }, (dirErr) => {
-            if (dirErr) {
-                console.error(dirErr)
-                req.upload = false
-                return next()
-            }
-            
-            const filePath = path.join(userDir, req.body.filename + "." + ext)
-            fs.writeFile(filePath, req.file.buffer, (err)=>{
-                if (err) {
-                    console.error(err)
-                    req.upload = false
-                } else {
-                    req.upload = true
-                }
-                next()
-            })
-        })
-    }
-    else{
-        req.upload = false
-        next()
+function renderPinUnlockPage(fileId, filename, errorMessage = "") {
+    try {
+        const template = fs.readFileSync(path.join(__dirname, "pinunlock.html"), "utf-8");
+        const errorHtml = errorMessage ? `<div class="error" id="errorBox">${errorMessage}</div>` : "";
+        return template
+            .replace(/\{\{FILENAME\}\}/g, filename || "File")
+            .replace(/\{\{FILE_ID\}\}/g, encodeURIComponent(fileId))
+            .replace(/\{\{ERROR\}\}/g, errorHtml);
+    } catch (err) {
+        console.error("Error loading pinunlock.html:", err);
+        return `<h3>Enter PIN for ${filename}</h3><form method="GET" action="/viewuploads/${encodeURIComponent(fileId)}"><input type="text" name="pin" maxlength="4" /><button type="submit">Unlock</button></form>`;
     }
 }
 
-app.post("/test", (req,res)=>{
-    const {name, email, pass} = req.body
-    console.log(name, email, pass)
-    res.status(200).json({
-        success: true,
-        message: "Test successful"
-      })
-})
+// ---- File Routes ----
 
-app.get("/getuser/:name/:mail", (req,res)=>{
-    const user = getUser(req.params.name, req.params.mail)
-    if (user) {
-        res.json(user)
-    } else {
-        res.json({ userFound: false })
-    }
-})
-
-app.post("/upload", authenticateAPI, uploadMiddleware.single("image"), upload, (req,res)=>{
-    if (!req.apiUser) {
-        return res.status(401).json({
-            success: false,
-            message: "Unauthorized"
-        })
-    }
-    if (req.upload==false){
-        return res.status(400).json({
-            success: false,
-            message: "Upload Failed"
-        })
+app.post("/upload", authenticate, uploadMiddleware.single("image"), async (req, res) => {
+    if (!req.file || !req.body.filename) {
+        return res.status(400).json({ success: false, message: "Missing file or filename" })
     }
 
     const ext = req.file.originalname.split(".").pop()
-    res.status(200).json({
-        status: "success",
-        body: {
-            message: "file Uploaded successfully",
-            file: req.body.filename + "." + ext
-        }
-    })
-})
+    const userDir = path.join(uploadDir, req.apiUser.name)
+    const storedName = `${req.body.filename}.${ext}`
+    const filePath = path.join(userDir, storedName)
+    const storagePath = `${req.apiUser.name}/${storedName}`
+    const isPublic = req.body.isPublic === "true" || req.body.isPublic === true
+    const accessPin = !isPublic && req.body.accessPin ? String(req.body.accessPin).trim() : null
 
-app.get("/viewuploads/:username/:filename", authenticateAPI, (req,res)=>{
-    if (!req.apiUser || req.apiUser.name !== req.params.username) {
-        return res.status(401).json({
-            success: false,
-            message: "Unauthorized"
-        })
-    }
-    const userDir = path.resolve(uploadDir, req.params.username)
-    const filePath = path.resolve(userDir, req.params.filename)
-    if (!filePath.startsWith(userDir)) {
-        return res.status(400).json({
-            success: false,
-            message: "Invalid path"
-        })
-    }
-    if(fs.existsSync(filePath)){
-        res.sendFile(filePath)
-    }
-    else{
-        res.status(404).json({
-            success: false,
-            message: "File not found"
-        })
-    }
-})
-
-app.post("/adduser", express.json(), (req,res)=>{
-    const {name, email, pass} = req.body
-    addUser(name, email, pass)
-    res.status(200).json({
-        success: true,
-        message: "User added successfully"
-    })
-})
-
-app.post("/login", (req,res)=>{
-    const {name, pass} = req.body
-    if (Authentication(name, pass)){
-        req.session.user = getUser(name, name)
-        req.session.save()
-        console.log("User " + name + " logged in successfully!")
-        res.status(200).json({
-            success: true,
-            message: "Login successful",
-            systemApiKey: getSystemApiKey(req.session.user.name)
-        })
-    }
-    else{
-        res.status(401).json({
-            success: false,
-            message: "Invalid credentials"
-        })
-    }
-})
-
-app.post("/logout", (req,res)=>{
-    req.session.destroy((err)=>{
-        if (err) {
-            console.log(err)
-            res.status(500).json({
-                success: false,
-                message: "Logout failed"
-            })
-        }
-        else{
-            res.status(200).json({
-                success: true,
-                message: "Logout successful"
-            })
-        }
-    })
-})
-
-app.get("/getFiles", authenticateAPI, (req,res)=>{
-    if (!req.apiUser) {
-        res.status(401).json({
-            success: false,
-            message: "Unauthorized"
-        })
-        return
-    }
-    const reqDir = path.join(uploadDir, req.apiUser.name) 
-    if (!fs.existsSync(reqDir)) {
-        return res.json({ files: [] })
-    }
-    fs.readdir(reqDir, (err,files)=>{
-        if (err){
-            console.error(err)
-            return res.status(500).json({
-                success: false,
-                message: "Failed to read directory"
-            })
-        }
-        res.json({files: files})
-    })
-})
-
-app.get("/checksession", (req,res)=>{
-    if (req.session.user) {
-        res.status(200).json({
-            success: true,
-            user: req.session.user,
-            systemApiKey: getSystemApiKey(req.session.user.name)
-        })
-    } else {
-        res.status(401).json({
-            success: false,
-            message: "Not logged in"
-        })
-    }
-})
-
-app.post("/deletefile", authenticateAPI, (req,res)=>{
-    if (!req.apiUser) {
-        res.status(401).json({
-            success: false,
-            message: "Unauthorized"
-        })
-        return
-    }
-    const filename = req.body.filename
-    const userDir = path.resolve(uploadDir, req.apiUser.name)
-    const filePath = path.resolve(userDir, filename)
-    if (!filePath.startsWith(userDir)) {
-        return res.status(400).json({
-            success: false,
-            message: "Invalid path"
-        })
-    }
-    fs.unlink(filePath, (err) => {
-        if (err) {
-            console.log(err)
-            res.status(500).json({
-                success: false,
-                message: "Failed to delete file"
-            })
-        } else {
-            res.status(200).json({
-                success: true,
-                message: "File deleted successfully"
-            })
-        }
-    })
-})
-
-// --- API Keys Management Endpoints ---
-app.get("/api/keys", (req, res) => {
-    if (!req.session.user) {
-        return res.status(401).json({ success: false, message: "Unauthorized" })
-    }
-    const keys = getApiKeys(req.session.user.name)
-    res.json({ success: true, keys })
-})
-
-app.post("/api/keys", (req, res) => {
-    if (!req.session.user) {
-        return res.status(401).json({ success: false, message: "Unauthorized" })
-    }
-    const { name } = req.body
     try {
-        const newKey = generateApiKey(req.session.user.name, name)
-        res.json({ success: true, key: newKey })
+        if (!fs.existsSync(userDir)) {
+            fs.mkdirSync(userDir, { recursive: true })
+        }
+        fs.writeFileSync(filePath, req.file.buffer)
+
+        const metadataDoc = await saveFileMetadata({
+            userId: req.apiUser.userId,
+            originalName: req.file.originalname,
+            storedName,
+            mimeType: req.file.mimetype || "application/octet-stream",
+            size: req.file.size || req.file.buffer.length,
+            storagePath,
+            isPublic,
+            accessPin
+        })
+
+        res.status(200).json({
+            status: "success",
+            body: {
+                message: "File uploaded successfully",
+                file: storedName,
+                metadata: metadataDoc
+            }
+        })
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message })
+        console.error("Upload error:", err)
+        res.status(500).json({ success: false, message: "Failed to save file" })
     }
 })
 
-app.delete("/api/keys/:key", (req, res) => {
-    if (!req.session.user) {
-        return res.status(401).json({ success: false, message: "Unauthorized" })
+app.get("/viewuploads/:fileId", async (req, res) => {
+    try {
+        const { fileId } = req.params;
+        const metadata = await getFileMetadataById(fileId);
+
+        if (!metadata) {
+            return res.status(404).json({ success: false, message: "File not found" });
+        }
+
+        const filePath = path.resolve(uploadDir, metadata.storagePath);
+        if (!fs.existsSync(filePath)) {
+            return res.status(404).json({ success: false, message: "File not found on disk" });
+        }
+
+        // 1. Public file
+        if (metadata.isPublic === true) return res.sendFile(filePath);
+
+        // 2. Active Session
+        if (req.session?.user?.userId === metadata.userId) return res.sendFile(filePath);
+
+        // 3. API Key
+        const apiKey = req.headers['x-api-key'] || req.query.apiKey;
+        if (apiKey) {
+            const keyUser = await getUserByApiKey(apiKey);
+            if (keyUser?.userId === metadata.userId) return res.sendFile(filePath);
+        }
+
+        // 4. Access PIN
+        const providedPin = (req.query.pin || req.headers['x-file-pin'] || "").trim();
+        if (metadata.accessPin && providedPin && providedPin.toLowerCase() === metadata.accessPin.toLowerCase()) {
+            return res.sendFile(filePath);
+        }
+
+        // 5. Unauthorized -> PIN Prompt
+        const displayName = metadata.originalName || metadata.storedName || fileId;
+        const errorMsg = providedPin ? "Incorrect PIN. Please try again." : "";
+        return res.status(401).send(renderPinUnlockPage(metadata._id || fileId, displayName, errorMsg));
+    } catch (err) {
+        console.error("viewuploads error:", err);
+        return res.status(500).json({ success: false, message: "Error accessing file" });
     }
-    const success = revokeApiKey(req.session.user.name, req.params.key)
-    if (success) {
-        res.json({ success: true, message: "Key revoked successfully" })
+})
+
+app.get("/getFiles", authenticate, async (req, res) => {
+    try {
+        const files = await getUserFilesMetadata(req.apiUser.userId);
+        res.json({ files });
+    } catch (err) {
+        console.error("getFiles error:", err);
+        res.status(500).json({ success: false, message: "Failed to retrieve files" });
+    }
+})
+
+app.post("/deletefile", authenticate, async (req, res) => {
+    const fileId = req.body.fileId;
+    if (!fileId) {
+        return res.status(400).json({ success: false, message: "Missing file ID" });
+    }
+
+    try {
+        const metadata = await getFileMetadataById(fileId);
+        if (!metadata) {
+            return res.status(404).json({ success: false, message: "File not found" });
+        }
+
+        if (metadata.userId !== req.apiUser.userId) {
+            return res.status(403).json({ success: false, message: "Forbidden" });
+        }
+
+        const filePath = path.resolve(uploadDir, metadata.storagePath);
+        if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+        }
+
+        await deleteFileMetadata(metadata._id);
+        res.status(200).json({ success: true, message: "File deleted successfully" });
+    } catch (err) {
+        console.error("deletefile error:", err);
+        res.status(500).json({ success: false, message: "Failed to delete file" });
+    }
+})
+
+
+// ---- Auth Routes ----
+
+app.post("/adduser", async (req, res) => {
+    const { name, email, pass } = req.body;
+    try {
+        const existing = await getUser(name, email);
+        if (existing) {
+            return res.status(400).json({ success: false, message: "User with this name or email already exists" });
+        }
+        const newUser = await addUser(name, email, pass);
+        res.status(200).json({ success: true, message: "User added successfully", userId: newUser.userId });
+    } catch (err) {
+        console.error("addUser error:", err);
+        res.status(500).json({ success: false, message: err.message || "Failed to create user" });
+    }
+})
+
+app.post("/login", async (req, res) => {
+    const { name, pass } = req.body;
+    try {
+        const authUser = await Authentication(name, pass);
+        if (authUser) {
+            req.session.user = authUser;
+            req.session.save();
+            res.status(200).json({ success: true, message: "Login successful", user: authUser.name, userId: authUser.userId });
+        } else {
+            res.status(401).json({ success: false, message: "Invalid credentials" });
+        }
+    } catch (err) {
+        console.error("Login error:", err);
+        res.status(500).json({ success: false, message: "Login error" });
+    }
+})
+
+app.post("/logout", (req, res) => {
+    req.session.destroy((err) => {
+        if (err) return res.status(500).json({ success: false, message: "Logout failed" });
+        res.status(200).json({ success: true, message: "Logout successful" });
+    })
+})
+
+app.get("/checksession", (req, res) => {
+    if (req.session?.user) {
+        res.status(200).json({ success: true, user: req.session.user.name, userId: req.session.user.userId });
     } else {
-        res.status(404).json({ success: false, message: "Key not found" })
+        res.status(401).json({ success: false, message: "Not logged in" });
     }
 })
 
-app.listen(3333, ()=>{
-    console.log("listening on port 3333")
+// ---- API Keys Routes ----
+
+app.get("/api/keys", authenticate, async (req, res) => {
+    try {
+        const keys = await getApiKeys(req.apiUser.name);
+        res.json({ success: true, keys });
+    } catch (err) {
+        res.status(500).json({ success: false, message: "Failed to fetch API keys" });
+    }
 })
+
+app.post("/api/keys", authenticate, async (req, res) => {
+    try {
+        const key = await generateApiKey(req.apiUser.name, req.body.name);
+        res.json({ success: true, key });
+    } catch (err) {
+        res.status(400).json({ success: false, message: err.message });
+    }
+})
+
+app.delete("/api/keys/:key", authenticate, async (req, res) => {
+    try {
+        const success = await revokeApiKey(req.apiUser.name, req.params.key);
+        res.json({ success, message: success ? "Key revoked successfully" : "Key not found" });
+    } catch (err) {
+        res.status(500).json({ success: false, message: "Failed to revoke API key" });
+    }
+})
+
+const PORT = process.env.PORT || 3333;
+
+connectDB()
+    .then(() => {
+        app.listen(PORT, () => console.log(`Server listening on port ${PORT}`));
+    })
+    .catch((err) => {
+        console.error("Could not start server. Database connection failed:", err.message);
+    })
