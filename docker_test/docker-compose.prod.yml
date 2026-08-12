@@ -1,0 +1,13 @@
+name: file-system-backend
+
+services:
+  fs-backend:
+    image: raihannaeem/${IMAGE_NAME}:latest
+    container_name: fs-backend-container
+    ports:
+      - "3333:3333"
+    restart: always
+    env_file:
+      - .env
+    volumes:
+      - ./uploads:/app/uploads

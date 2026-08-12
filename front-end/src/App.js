@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { createUser, deleteFile, loginUser, uploadFile, getfiles, getApiKeys, createApiKey, deleteApiKey, serverURL } from "./functions";
 import "./App.css";
 
+const backEndURL = "http://144.24.100.167:3333"
+
 export default function App() {
   const [page, setPage] = useState("login");
   const [currentUser, setCurrentUser] = useState(null);
@@ -363,13 +365,14 @@ function Dashboard({ user, onLogout }) {
             <div className="pin-row">
               <input 
                 className="pin-field"
-                placeholder="4-character Access PIN (e.g. 1234)"
+                placeholder="Enter 4-character PIN (for this file)"
                 maxLength={4}
                 value={accessPin}
                 onChange={(e) => setAccessPin(e.target.value)}
               />
             </div>
           )}
+
 
           <button className="btn" disabled={isUploadDisabled} onClick={handleUpload}>Upload File</button>
 
@@ -484,7 +487,7 @@ function Dashboard({ user, onLogout }) {
               <p>You can use your API keys to upload, view, or delete files programmatically without the web UI.</p>
               
               <h4>Base URL</h4>
-              <pre className="code-block">http://127.0.0.1:3333</pre>
+              <pre className="code-block">{backEndURL}</pre>
 
               <h4>Authentication</h4>
               <p>Pass your API key in the request headers:</p>
@@ -496,7 +499,7 @@ function Dashboard({ user, onLogout }) {
               <p className="endpoint-desc"><span className="method post">POST</span> <code>/upload</code></p>
               <p>Upload a file using multi-part form data. Set <code>isPublic=true</code> or provide <code>accessPin=1234</code> for private files.</p>
               <pre className="code-block">
-{`curl -X POST http://127.0.0.1:3333/upload \\
+{`curl -X POST ${backEndURL}/upload \\
   -H "x-api-key: YOUR_API_KEY" \\
   -F "filename=my-image" \\
   -F "isPublic=false" \\
@@ -508,7 +511,7 @@ function Dashboard({ user, onLogout }) {
               <p className="endpoint-desc"><span className="method get">GET</span> <code>/getFiles</code></p>
               <p>Retrieve a list of all your uploaded files with their metadata.</p>
               <pre className="code-block">
-{`curl -X GET http://127.0.0.1:3333/getFiles \\
+{`curl -X GET ${backEndURL}/getFiles \\
   -H "x-api-key: YOUR_API_KEY"`}
               </pre>
 
@@ -516,14 +519,14 @@ function Dashboard({ user, onLogout }) {
               <p className="endpoint-desc"><span className="method get">GET</span> <code>/viewuploads/:fileId</code></p>
               <p>Access an uploaded file using its unique file ID. If public, no auth needed. If private, authenticate via Session, API Key (<code>?apiKey=</code>), or PIN (<code>?pin=1234</code>).</p>
               <pre className="code-block">
-{`http://127.0.0.1:3333/viewuploads/file_12345678?pin=1234`}
+{backEndURL+`/viewuploads/file_12345678?pin=1234`}
               </pre>
 
               <h5>4. Delete File</h5>
               <p className="endpoint-desc"><span className="method post">POST</span> <code>/deletefile</code></p>
               <p>Delete an uploaded file. Send the unique file ID in the JSON payload.</p>
               <pre className="code-block">
-{`curl -X POST http://127.0.0.1:3333/deletefile \\
+{`curl -X POST ${backEndURL}/deletefile \\
   -H "x-api-key: YOUR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"fileId": "file_12345678"}'`}

@@ -1,5 +1,4 @@
-const ServerPort = 3333;
-const serverURL = `http://localhost:${ServerPort}`;
+const serverURL = `http://144.24.100.167:3333`;
 
 async function api(endpoint, options = {}) {
   const isFormData = options.body instanceof FormData;

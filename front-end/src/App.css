@@ -278,28 +278,33 @@ p {
 }
 
 .pin-row {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   animation: fadeIn 0.2s ease;
 }
 
 .pin-field {
   width: 100%;
-  padding: 10px 14px;
-  border-radius: 10px;
-  border: 1px solid #c7d2fe;
-  font-size: 0.95rem;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  font-size: 0.85rem;
   background: #fafafa;
-  letter-spacing: 4px;
-  font-family: monospace;
-  text-transform: uppercase;
+  color: #374151;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.pin-field:hover {
+  border-color: #9ca3af;
 }
 
 .pin-field:focus {
   outline: none;
   border-color: #6366f1;
   background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
 }
+
 
 /* ===== BADGES & PIN DISPLAY ===== */
 .badge {

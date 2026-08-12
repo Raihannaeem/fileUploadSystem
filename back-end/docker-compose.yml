@@ -1,0 +1,9 @@
+name : raihannaeem/fs-backend-arm64
+
+services:
+  fs-backend-arm64:
+    # platform: linux/arm64
+    build: .
+    image: raihannaeem/fs-backend:latest
+    ports:
+      - "3333:3333"
