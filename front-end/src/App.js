@@ -365,7 +365,8 @@ function Dashboard({ user, onLogout }) {
             <div className="pin-row">
               <input 
                 className="pin-field"
-                placeholder="Enter 4-character PIN (for this file)"
+                type="number"
+                placeholder="Enter 4-character Access PIN"
                 maxLength={4}
                 value={accessPin}
                 onChange={(e) => setAccessPin(e.target.value)}

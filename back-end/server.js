@@ -118,6 +118,7 @@ app.post("/upload", authenticate, uploadMiddleware.single("image"), async (req, 
             accessPin
         })
 
+        console.log(`File ${storedName} uploaded by ${req.apiUser.userId} (${req.apiUser.name}) at ${new Date().toISOString()}`);
         res.status(200).json({
             status: "success",
             body: {
@@ -147,28 +148,38 @@ app.get("/viewuploads/:fileId", async (req, res) => {
         }
 
         // 1. Public file
-        if (metadata.isPublic === true) return res.sendFile(filePath);
+        if (metadata.isPublic === true){
+            console.log(`Public file ${metadata.storedName} accessed at ${new Date().toISOString()}`);
+            return res.sendFile(filePath);
+        } 
 
         // 2. Active Session
-        if (req.session?.user?.userId === metadata.userId) return res.sendFile(filePath);
+        if (req.session?.user?.userId === metadata.userId){
+            console.log(`File ${metadata.storedName} accessed by active session ${req.session.user.name} at ${new Date().toISOString()}`);
+            return res.sendFile(filePath);
+        }
 
         // 3. API Key
         const apiKey = req.headers['x-api-key'] || req.query.apiKey;
         if (apiKey) {
             const keyUser = await getUserByApiKey(apiKey);
-            if (keyUser?.userId === metadata.userId) return res.sendFile(filePath);
+            if (keyUser?.userId === metadata.userId) {
+                console.log(`File ${metadata.storedName} accessed by API key user ${keyUser.userId}(${keyUser.name}) at ${new Date().toISOString()}`);
+                return res.sendFile(filePath);
+            }
         }
 
         // 4. Access PIN
-        const providedPin = (req.query.pin || req.headers['x-file-pin'] || "").trim();
+        const providedPin = (req.query.pin || "").trim();
         if (metadata.accessPin && providedPin && providedPin.toLowerCase() === metadata.accessPin.toLowerCase()) {
+            console.log(`File ${metadata.storedName} accessed by PIN at ${new Date().toISOString()}`);
             return res.sendFile(filePath);
         }
 
         // 5. Unauthorized -> PIN Prompt
-        const displayName = metadata.originalName || metadata.storedName || fileId;
+        const displayName = metadata.storedName;
         const errorMsg = providedPin ? "Incorrect PIN. Please try again." : "";
-        return res.status(401).send(renderPinUnlockPage(metadata._id || fileId, displayName, errorMsg));
+        return res.status(401).send(renderPinUnlockPage(metadata._id, displayName, errorMsg));
     } catch (err) {
         console.error("viewuploads error:", err);
         return res.status(500).json({ success: false, message: "Error accessing file" });
@@ -207,6 +218,7 @@ app.post("/deletefile", authenticate, async (req, res) => {
         }
 
         await deleteFileMetadata(metadata._id);
+        console.log(`File ${metadata.storedName} deleted by ${req.apiUser.userId} (${req.apiUser.name}) at ${new Date().toISOString()}`)
         res.status(200).json({ success: true, message: "File deleted successfully" });
     } catch (err) {
         console.error("deletefile error:", err);
@@ -225,6 +237,7 @@ app.post("/adduser", async (req, res) => {
             return res.status(400).json({ success: false, message: "User with this name or email already exists" });
         }
         const newUser = await addUser(name, email, pass);
+        console.log(`User ${newUser.userId} (${newUser.name}) created at ${new Date().toISOString()}`)
         res.status(200).json({ success: true, message: "User added successfully", userId: newUser.userId });
     } catch (err) {
         console.error("addUser error:", err);
@@ -239,6 +252,7 @@ app.post("/login", async (req, res) => {
         if (authUser) {
             req.session.user = authUser;
             req.session.save();
+            console.log(`User ${authUser.userId} (${authUser.name}) logged in at ${new Date().toISOString()}`)
             res.status(200).json({ success: true, message: "Login successful", user: authUser.name, userId: authUser.userId });
         } else {
             res.status(401).json({ success: false, message: "Invalid credentials" });
@@ -252,6 +266,7 @@ app.post("/login", async (req, res) => {
 app.post("/logout", (req, res) => {
     req.session.destroy((err) => {
         if (err) return res.status(500).json({ success: false, message: "Logout failed" });
+        console.log(`User ${req.session.user.userId} (${req.session.user.name}) logged out at ${new Date().toISOString()}`)
         res.status(200).json({ success: true, message: "Logout successful" });
     })
 })
